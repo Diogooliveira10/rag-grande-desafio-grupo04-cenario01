@@ -166,7 +166,7 @@ def pre_carregar_indices(
     lidos = 0
     try:
         # Documentos antes do índice: o índice reaproveita os metadados deles.
-        for path in (documents_file, query_embedding.QUERY_CACHE_PATH):
+        for path in (documents_file, query_embedding.arquivo_do_cache()):
             if path.exists():
                 _read_jsonl(path)
                 lidos += 1

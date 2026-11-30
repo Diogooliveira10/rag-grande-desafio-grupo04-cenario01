@@ -208,6 +208,8 @@ class Caminhos:
     normalized_data_dir: Path
     index_dir: Path
     logs_dir: Path
+    # Log do pipeline (src/obs.py). PIPELINE_LOGS_DIR troca a pasta: um script de
+    # comparação aponta para uma pasta temporária e não grava no log de produção.
     pipeline_logs_dir: Path
     maintenance_logs_dir: Path
     backups_dir: Path
@@ -218,6 +220,13 @@ class Caminhos:
     # Base estruturada em SQL (src/structured_db.py). Vazio = SQLite local em
     # data/structured/; preenchido = Postgres (ex.: Neon). Nunca versionar o valor.
     database_url: Segredo
+    # Arquivos de estado lidos na hora do uso, e não na importação; cada um tem
+    # sua variável de ambiente (HISTORY_DB, SQLITE_PATH, ANALYSIS_CACHE_FILE,
+    # QUERY_CACHE_FILE). Caminho relativo vale a partir da raiz do projeto.
+    history_db: Path
+    sqlite_path: Path
+    analysis_cache_file: Path
+    query_cache_file: Path
 
 
 @dataclass(frozen=True)
@@ -359,18 +368,31 @@ def _busca(ambiente: _Ambiente) -> ConfiguracaoBusca:
 
 def _caminhos(ambiente: _Ambiente, raiz: Path) -> Caminhos:
     logs = raiz / "logs"
+
+    def caminho(nome: str, padrao: Path) -> Path:
+        """O caminho da variável ``nome`` (relativo à raiz) ou o padrão."""
+        valor = ambiente.texto(nome, "")
+        if not valor:
+            return padrao
+        informado = Path(valor)
+        return informado if informado.is_absolute() else raiz / informado
+
     return Caminhos(
         root_dir=raiz,
         raw_data_dir=raiz / "data" / "raw" / "v1",
         normalized_data_dir=raiz / "data" / "normalized",
         index_dir=raiz / "index",
         logs_dir=logs,
-        pipeline_logs_dir=logs / "pipeline",
+        pipeline_logs_dir=caminho("PIPELINE_LOGS_DIR", logs / "pipeline"),
         maintenance_logs_dir=logs / "maintenance",
         backups_dir=raiz / "data" / "backups",
         test_temp_dir=raiz / ".tmp" / "tests",
         snapshot_manifest=ambiente.texto("SNAPSHOT_MANIFEST", ""),
         database_url=ambiente.segredo("DATABASE_URL"),
+        history_db=caminho("HISTORY_DB", raiz / "data" / "app_state" / "historico.sqlite"),
+        sqlite_path=caminho("SQLITE_PATH", raiz / "data" / "structured" / "base_estruturada.sqlite"),
+        analysis_cache_file=caminho("ANALYSIS_CACHE_FILE", raiz / "data" / "runs" / "query-analysis-cache.jsonl"),
+        query_cache_file=caminho("QUERY_CACHE_FILE", raiz / "data" / "embeddings" / "query_cache.jsonl"),
     )
 
 

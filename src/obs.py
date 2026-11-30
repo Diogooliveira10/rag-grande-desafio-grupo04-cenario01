@@ -249,16 +249,45 @@ def _mascarar_textos(valor: Any) -> Any:
 class PipelineLogger:
     """Grava eventos estruturados e correlacionados do pipeline em JSONL."""
 
-    def __init__(self, logs_dir: str | Path = "logs", *, retention_days: int = 0) -> None:
-        """Configura o diretório; zero dias preserva todos os arquivos."""
-        if retention_days < 0:
+    def __init__(self, logs_dir: str | Path | None = "logs", *, retention_days: int | None = 0) -> None:
+        """Configura o diretório; zero dias preserva todos os arquivos.
+
+        ``None`` em ``logs_dir`` ou ``retention_days`` quer dizer "o da
+        configuração atual, lido a cada uso" (``config.atual()``), e não o da
+        importação. Atribuir um valor (como os testes fazem) fixa esse valor.
+        """
+        if retention_days is not None and retention_days < 0:
             raise ValueError("retention_days deve ser não negativo")
-        self.logs_dir = Path(logs_dir)
-        self.retention_days = retention_days
+        self._logs_dir = Path(logs_dir) if logs_dir is not None else None
+        self._retention_days = retention_days
         self._lock = threading.Lock()
         self._last_cleanup: tuple[Path, date] | None = None
         self._writer = None
         self._writer_pid = os.getpid()
+
+    @property
+    def logs_dir(self) -> Path:
+        """A pasta fixada ou, sem ela, a ``pipeline_logs_dir`` da configuração atual."""
+        if self._logs_dir is not None:
+            return self._logs_dir
+        return config.atual().caminhos.pipeline_logs_dir
+
+    @logs_dir.setter
+    def logs_dir(self, valor: str | Path) -> None:
+        self._logs_dir = Path(valor)
+
+    @property
+    def retention_days(self) -> int:
+        """Os dias fixados ou, sem eles, ``log_retention_days`` da configuração atual."""
+        if self._retention_days is not None:
+            return self._retention_days
+        return config.atual().log.log_retention_days
+
+    @retention_days.setter
+    def retention_days(self, valor: int) -> None:
+        if valor < 0:
+            raise ValueError("retention_days deve ser não negativo")
+        self._retention_days = valor
 
     def expired_paths(self, now: datetime | None = None) -> list[Path]:
         """Somente JSONL diários antigos; nunca diretórios, links ou backups."""
@@ -619,6 +648,8 @@ def lifecycle(*, run_id: str, query_id: str, query: str, start: Stage, end: Stag
                   output=bounded_output, extra=state.extra)
 
 
-# Caminho absoluto: o log vai para <repo>/logs independentemente do diretório
-# de onde o pipeline é executado.
-default_logger = PipelineLogger(config.PIPELINE_LOGS_DIR, retention_days=config.LOG_RETENTION_DAYS)
+# Pasta e retenção lidas da configuração a cada uso, e não na importação:
+# PIPELINE_LOGS_DIR no ambiente (ou config.PIPELINE_LOGS_DIR trocado num teste)
+# muda para onde o log vai. O caminho padrão é absoluto (<repo>/logs/pipeline),
+# qualquer que seja o diretório de onde o pipeline é executado.
+default_logger = PipelineLogger(None, retention_days=None)

@@ -4,15 +4,13 @@ import json
 import sqlite3
 import zlib
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 import config
 from src.sensitivity import mascarar, mascarar_valores
-
-DB_PATH = config.ROOT_DIR / "data" / "app_state" / "historico.sqlite"
 
 # A resposta completa é guardada comprimida (zlib nível 6, a partir de 64 bytes),
 # a mesma regra do compressor do DUOPEN: só é lida inteira, nunca pesquisada
@@ -75,14 +73,26 @@ class HistoricoStore:
     passam pelo mascaramento de ``src/sensitivity.py`` (CPF, telefone, e-mail
     pessoal) antes do INSERT, e cada nova consulta apaga as que passaram de
     ``retencao_dias`` (``HISTORY_RETENTION_DAYS``; 0 = sem expurgo).
+
+    Sem ``db_path`` ou ``retencao_dias``, valem os da configuração atual, lidos a
+    cada uso (``HISTORY_DB`` e ``HISTORY_RETENTION_DAYS``), e não os da importação.
     """
 
-    db_path: Path = field(default=DB_PATH)
-    retencao_dias: int = field(default_factory=lambda: config.HISTORY_RETENTION_DAYS)
+    db_path: Optional[Path] = None
+    retencao_dias: Optional[int] = None
+
+    def caminho(self) -> Path:
+        """O arquivo informado ou, sem ele, ``history_db`` da configuração atual."""
+        return Path(self.db_path) if self.db_path is not None else config.atual().caminhos.history_db
+
+    def retencao(self) -> int:
+        """Os dias informados ou, sem eles, ``history_retention_days`` da configuração atual."""
+        return self.retencao_dias if self.retencao_dias is not None else config.atual().log.history_retention_days
 
     def _conectar(self) -> sqlite3.Connection:
-        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        conexao = sqlite3.connect(self.db_path)
+        caminho = self.caminho()
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        conexao = sqlite3.connect(caminho)
         conexao.row_factory = sqlite3.Row
         conexao.executescript(_SCHEMA)
         colunas = {linha["name"] for linha in conexao.execute("PRAGMA table_info(consultas)")}
@@ -155,9 +165,10 @@ class HistoricoStore:
 
     def _expurgar(self, conexao: sqlite3.Connection) -> None:
         """Apaga consultas (e o feedback delas) mais antigas que ``retencao_dias``."""
-        if self.retencao_dias <= 0:
+        dias = self.retencao()
+        if dias <= 0:
             return
-        limite = (datetime.now(timezone.utc) - timedelta(days=self.retencao_dias)).isoformat(
+        limite = (datetime.now(timezone.utc) - timedelta(days=dias)).isoformat(
             timespec="seconds"
         )
         conexao.execute(
@@ -201,4 +212,4 @@ class HistoricoStore:
 
 default_store = HistoricoStore()
 
-__all__ = ["HistoricoStore", "ConsultaNaoEncontrada", "default_store", "DB_PATH"]
+__all__ = ["HistoricoStore", "ConsultaNaoEncontrada", "default_store"]

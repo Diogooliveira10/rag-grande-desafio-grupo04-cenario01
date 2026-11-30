@@ -45,7 +45,6 @@ import config
 from src.domain import text as texto_dominio
 from src.sql_dialects import FILTRO_DE_OBJETO, POSTGRES, SQLITE, Dialeto  # noqa: F401  (FILTRO_DE_OBJETO reexportado)
 
-SQLITE_PATH = config.ROOT_DIR / "data" / "structured" / "base_estruturada.sqlite"
 DOCUMENTS_FILE = config.NORMALIZED_DATA_DIR / "documents.jsonl"
 _DOCUMENTS_FILE_V6 = config.NORMALIZED_DATA_DIR / "v6" / "documents.jsonl"
 if not DOCUMENTS_FILE.is_file() and _DOCUMENTS_FILE_V6.is_file():
@@ -166,9 +165,15 @@ class Banco:
     no dialeto (``src/sql_dialects.py``), escolhido pela ``url``.
     """
 
-    url: str = ""
-    sqlite_path: Path = SQLITE_PATH
+    # A URL do Postgres leva usuário e senha: fica fora do repr (ver __repr__).
+    url: str = field(default="", repr=False)
+    # Sem valor, o SQLITE_PATH da configuração atual, lido ao criar o Banco.
+    sqlite_path: Path = field(default_factory=lambda: config.atual().caminhos.sqlite_path)
     _sessao: "_Sessao" = field(default_factory=lambda: _Sessao(), compare=False, repr=False)
+
+    def __repr__(self) -> str:
+        """Sem credenciais: o tipo e o arquivo, ou o host do Postgres (``descricao``)."""
+        return f"Banco({self.descricao()})"
 
     @property
     def implementacao(self) -> Dialeto:
@@ -646,7 +651,8 @@ def garantir_banco(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Base estruturada em SQL (contratações e PCA).")
     parser.add_argument("--documents", type=Path, default=DOCUMENTS_FILE)
-    parser.add_argument("--sqlite", type=Path, default=SQLITE_PATH, help="arquivo SQLite (sem DATABASE_URL)")
+    parser.add_argument("--sqlite", type=Path, default=None,
+                        help="arquivo SQLite (sem DATABASE_URL); padrão: SQLITE_PATH da configuração")
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("build", help="recria a base a partir do documents.jsonl")
     comandos.add_parser("fts", help="cria o índice do objeto (FTS5) numa base SQLite já montada")
@@ -654,7 +660,7 @@ def main(argv: list[str] | None = None) -> int:
     consulta.add_argument("consulta")
     args = parser.parse_args(argv)
 
-    banco = Banco(url=config.DATABASE_URL, sqlite_path=args.sqlite)
+    banco = Banco(url=config.DATABASE_URL, sqlite_path=args.sqlite or config.atual().caminhos.sqlite_path)
     if args.comando == "build":
         print(json.dumps(construir_banco(args.documents, banco), ensure_ascii=False, indent=2))
         return 0

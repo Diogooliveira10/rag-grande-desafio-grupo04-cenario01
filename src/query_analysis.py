@@ -179,7 +179,16 @@ from src.domain.values_and_periods import (  # noqa: F401  (reexportados)
 from src.sensitivity import mascarar
 
 ANALYSIS_MODE = os.getenv("QUERY_ANALYSIS_MODE", "regras")
-ANALYSIS_CACHE = config.ROOT_DIR / "data" / "runs" / "query-analysis-cache.jsonl"
+# Cache da análise pelo LLM. Vazio = o arquivo da configuração atual
+# (ANALYSIS_CACHE_FILE), lido a cada uso; um valor aqui (testes) o fixa.
+ANALYSIS_CACHE: Path | None = None
+
+
+def arquivo_do_cache() -> Path:
+    """O cache fixado em ``ANALYSIS_CACHE`` ou, sem ele, o da configuração atual."""
+    return ANALYSIS_CACHE if ANALYSIS_CACHE is not None else config.atual().caminhos.analysis_cache_file
+
+
 PROMPT_VERSION = "intencoes-v7-semantic-entity-roles"
 _PROMPT = """Analise necessidades de evidência de uma pergunta sobre contratações públicas do RJ.
 Não responda à pergunta e não escreva SQL. Retorne JSON {\"intencoes\":[...]} com até 4 intenções.
@@ -240,8 +249,8 @@ def _gravar_cache(query: str, result: QueryAnalysisResult, llm: dict, fallback: 
     if fallback is not None:
         entry.update({"fallback": fallback, "expires_at": time.time() + 300})
     masked, _ = mascarar(json.dumps(entry, ensure_ascii=False))
-    ANALYSIS_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    with ANALYSIS_CACHE.open("a", encoding="utf8") as handle:
+    arquivo_do_cache().parent.mkdir(parents=True, exist_ok=True)
+    with arquivo_do_cache().open("a", encoding="utf8") as handle:
         handle.write(masked + "\n")
 
 
@@ -269,11 +278,11 @@ def _analisar_llm(query: str, cliente: Any, span: Any,
 def _analise_do_cache(query: str, span: Any,
                       configuracao: Optional[ConfiguracaoLlm] = None) -> Optional[QueryAnalysisResult]:
     """Última análise guardada para a pergunta, se ainda vale; anota o acerto no span."""
-    if not ANALYSIS_CACHE.exists():
+    if not arquivo_do_cache().exists():
         return None
     modelo = (configuracao or config.atual().llm).generation_model
     key = _analysis_key(query, configuracao)
-    for line in reversed(ANALYSIS_CACHE.read_text(encoding="utf8").splitlines()):
+    for line in reversed(arquivo_do_cache().read_text(encoding="utf8").splitlines()):
         try:
             cached = json.loads(line)
             if cached.get("key") == key:

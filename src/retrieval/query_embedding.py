@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import time
+from pathlib import Path
 from typing import Callable
 
 import config
@@ -24,7 +25,16 @@ EmbedFn = Callable[[list[str]], list[list[float]]]
 QUERY_INSTRUCTION = "Given a public procurement question, retrieve relevant passages that answer the query"
 
 
-QUERY_CACHE_PATH = config.ROOT_DIR / "data" / "embeddings" / "query_cache.jsonl"
+# Cache dos vetores da pergunta. Vazio = o arquivo da configuração atual
+# (QUERY_CACHE_FILE), lido a cada uso; um valor aqui (testes) o fixa.
+QUERY_CACHE_PATH: Path | None = None
+
+
+def arquivo_do_cache() -> Path:
+    """O cache fixado em ``QUERY_CACHE_PATH`` ou, sem ele, o da configuração atual."""
+    return QUERY_CACHE_PATH if QUERY_CACHE_PATH is not None else config.atual().caminhos.query_cache_file
+
+
 
 
 _EMBEDDING_FAILURES: dict[tuple[str, str], float] = {}
@@ -53,7 +63,7 @@ def _embed_fn_com_uso(uso: list[TokenUsage], estatisticas: dict[str, int] | None
         encoded = [embedding_query_text(text) for text in texts]
         endpoint, chave_api, modelo = e.endpoint()
         chave = {"endpoint": endpoint, "model": modelo, "texts": encoded}
-        for record in _read_jsonl(QUERY_CACHE_PATH):
+        for record in _read_jsonl(arquivo_do_cache()):
             if record.get("key") == chave:
                 vectors = record["vectors"]
                 if len(vectors) == len(texts) and all(
@@ -101,8 +111,9 @@ def _embed_fn_com_uso(uso: list[TokenUsage], estatisticas: dict[str, int] | None
             vector and all(math.isfinite(v) for v in vector) and any(vector) for vector in vectors
         ):
             raise ValueError(f"{e.provider} retornou embeddings de query inválidos")
-        QUERY_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with QUERY_CACHE_PATH.open("a", encoding="utf-8") as handle:
+        cache = arquivo_do_cache()
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        with cache.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps({"key": chave, "vectors": vectors}, ensure_ascii=False) + "\n")
         return vectors
 

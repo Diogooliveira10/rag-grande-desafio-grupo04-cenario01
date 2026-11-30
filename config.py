@@ -95,6 +95,10 @@ _NOMES: dict[str, tuple[tuple[str, str], ...]] = {
     "MAINTENANCE_LOGS_DIR": (("caminhos", "maintenance_logs_dir"),),
     "BACKUPS_DIR": (("caminhos", "backups_dir"),),
     "TEST_TEMP_DIR": (("caminhos", "test_temp_dir"),),
+    "HISTORY_DB": (("caminhos", "history_db"),),
+    "SQLITE_PATH": (("caminhos", "sqlite_path"),),
+    "ANALYSIS_CACHE_FILE": (("caminhos", "analysis_cache_file"),),
+    "QUERY_CACHE_FILE": (("caminhos", "query_cache_file"),),
     # API HTTP.
     "RAG_API_KEY": (("api", "rag_api_key"),),
     "HISTORY_PUBLIC": (("api", "history_public"),),
