@@ -170,6 +170,16 @@ executores por tipo (646 linhas) para [src/sql_query/execution.py](src/sql_query
 detecção não depende da execução; a execução só usa a `Consulta`. O SQL gerado e o resultado no banco
 real ficaram idênticos antes e depois nas perguntas de avaliação (83 consultas, 112 trechos de resposta).
 
+**`structured_query.py` dividido de novo (2026-12-07).** Das 848 linhas, ficaram 391: a etapa
+(`consultar_estruturado`, com o log), `executar_consulta` (as tentativas de termos e o alerta de
+conferência), `pode_consultar_sql_direto` e os reexports. O recorte (valores resolvidos no banco,
+cabeçalho, condições da evidência) foi para [src/sql_query/clipping.py](src/sql_query/clipping.py), o
+resultado em chunks para [src/sql_query/chunks.py](src/sql_query/chunks.py) e a compilação para as
+tabelas de fatos do Postgres, sem I/O, para [src/sql_query/postgres.py](src/sql_query/postgres.py).
+Os testes continuam trocando `executar_consulta` e `DOCUMENTS_FILE` na fachada, onde
+`consultar_estruturado` os procura. Nos 701 textos de avaliação, de testes e dos logs, as 344
+consultas, os chunks e as 297 respostas montadas só pelo SQL ficaram idênticos antes e depois.
+
 **Fica como está, de propósito:** o cliente do LLM (`llm_ecoa.py`, na raiz) já fica atrás da porta
 `Gerador` (src/ports.py), que é o que a Clean Architecture pede; mudá-lo de lugar mexeria em 13
 arquivos, 30 trocas em testes e 8 trechos da documentação, sem ganho de comportamento. A coleta

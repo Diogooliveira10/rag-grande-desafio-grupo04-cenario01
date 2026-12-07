@@ -214,7 +214,8 @@ SQLite compatível, cobertura vetorial, validação e rollback.
 │   ├── structured_db.py         ← base estruturada em SQL (Postgres/Neon ou SQLite): tabelas contratacoes e pca_planos
 │   ├── sql_dialects.py          ← porta Dialeto e as duas implementações (SQLite com índice FTS5, Postgres)
 │   ├── structured_query.py      ← consultas SQL fixas (ranking, estatística, evolução, agrupamento) como evidência (entrada)
-│   ├── sql_query/               ← detection.py (que conta a pergunta pede) e execution.py (WHERE e um executor por tipo)
+│   ├── sql_query/               ← detection.py (que conta a pergunta pede), execution.py (WHERE e um executor por tipo),
+│   │                               clipping.py (o recorte), chunks.py (resultado em chunks) e postgres.py (fatos, sem I/O)
 │   ├── router.py                ← roteamento determinístico (Adaptive RAG)
 │   ├── retrieve.py              ← entrada da recuperação híbrida (denso + BM25 + RRF + rerank plugável); reexporta os nomes das partes
 │   ├── retrieval/               ← partes da busca: filters, lexical, ranking (inclui a variedade por compra), records, identifiers, norms, evidence
