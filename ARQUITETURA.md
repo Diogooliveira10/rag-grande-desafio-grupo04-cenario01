@@ -146,8 +146,21 @@ de 2024", 771 linhas) foi para o domínio, em [src/domain/values_and_periods.py]
 porque são regras puras; o reconhecimento de órgão, município, fornecedor e CNPJ (910 linhas, lê o
 catálogo do corpus) foi para [src/analysis/entities.py](src/analysis/entities.py). Os nomes continuam
 importáveis de `src.query_analysis`. A análise por regras das 83 perguntas de avaliação ficou idêntica
-antes e depois, byte a byte, com o catálogo real. Quem troca o catálogo ou a estatística de palavras
-num teste (`ORGAOS_CORPUS_PATH`, `_palavras_dos_objetos`) faz a troca em `src.analysis.entities`.
+antes e depois, byte a byte, com o catálogo real.
+
+**`query_analysis.py` e `entities.py` divididos de novo (2026-11-29 e 2026-12-07).** Os dois viraram
+fachadas: guardam a entrada e os reexports, e as partes moram em [src/analysis/](src/analysis/). Da análise
+(953 linhas, ficaram 304) saíram `rules.py` (análise por regras), `llm_analysis.py` (modo llm, prompt e
+cache), `references.py` (referência temporal e papéis) e `retrieval_filters.py` (filtros da busca). Das
+entidades (978 linhas, ficaram 187: `gerar_catalogo_de_orgaos`, que usa as três partes, e o CNPJ)
+saíram `catalog.py` (o catálogo do corpus e as palavras comuns aos nomes), `municipalities.py`,
+`organs.py` e `supplier_names.py`. Os módulos importam numa só direção (catalog → municipalities →
+organs → supplier_names → entities), sem ciclo. Nas 701 perguntas e frases de avaliação, de testes e
+dos logs, a extração e a análise por regras ficaram idênticas, byte a byte. Quem troca um nome num
+teste troca onde mora a função que o usa: `ORGAOS_CORPUS_PATH` em `src.analysis.catalog`,
+`_palavras_dos_objetos` em `src.analysis.supplier_names`, `ANALYSIS_CACHE` e `PROMPT_VERSION` em
+`src.analysis.llm_analysis`. As fachadas não reexportam esses nomes: uma troca no lugar antigo dá
+`AttributeError` em vez de não valer.
 
 **`structured_query.py` separado por etapa (2026-10-25).** Das 1.979 linhas, ficaram 771: a entrada
 (`consultar_estruturado`, `executar_consulta`), o recorte e o texto da resposta. A decisão de que

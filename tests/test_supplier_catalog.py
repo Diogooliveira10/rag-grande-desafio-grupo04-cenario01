@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from src.analysis import entities
+from src.analysis import catalog as catalogo_do_corpus, entities, supplier_names
 from src.analysis.suppliers import IndiceFornecedores, raiz_cnpj
 from src.structured_db import Banco
 from src.sql_query.detection import Consulta
@@ -33,12 +33,12 @@ def catalogo(tmp_path, monkeypatch):
                       (nome, cnpj, "limpeza urbana tecnologia", "Sumidouro", "MUNICIPIO DE SUMIDOURO", "Unidade"))
     path = tmp_path / "catalogo.json"
     dados = entities.gerar_catalogo_de_orgaos(path, banco=Banco(sqlite_path=db))
-    monkeypatch.setattr(entities, "ORGAOS_CORPUS_PATH", path)
-    entities._catalogo_de_orgaos.cache_clear()
-    entities._palavras_dos_objetos.cache_clear()
+    monkeypatch.setattr(catalogo_do_corpus, "ORGAOS_CORPUS_PATH", path)
+    catalogo_do_corpus._catalogo_de_orgaos.cache_clear()
+    supplier_names._palavras_dos_objetos.cache_clear()
     yield dados, db
-    entities._catalogo_de_orgaos.cache_clear()
-    entities._palavras_dos_objetos.cache_clear()
+    catalogo_do_corpus._catalogo_de_orgaos.cache_clear()
+    supplier_names._palavras_dos_objetos.cache_clear()
 
 
 def test_variantes_e_filiais_resolvem_a_mesma_identidade(catalogo):
@@ -92,17 +92,17 @@ def test_cnpj_explicito_permanece_exato(catalogo):
 
 def test_cache_de_analise_muda_com_identidades(catalogo, monkeypatch):
     antes = qa._analysis_key("Contratos da Aurorax")
-    path = entities.ORGAOS_CORPUS_PATH
+    path = catalogo_do_corpus.ORGAOS_CORPUS_PATH
     dados = json.loads(path.read_text(encoding="utf-8"))
     dados["fornecedores_sha256"] = "outra-assinatura"
     path.write_text(json.dumps(dados), encoding="utf-8")
-    entities._catalogo_de_orgaos.cache_clear()
+    catalogo_do_corpus._catalogo_de_orgaos.cache_clear()
     assert qa._analysis_key("Contratos da Aurorax") != antes
 
 
 def test_integridade_do_catalogo_inclui_identidades_e_apelidos(catalogo):
     from src.snapshot import _validar_catalogo, SnapshotValidationError
-    path = entities.ORGAOS_CORPUS_PATH
+    path = catalogo_do_corpus.ORGAOS_CORPUS_PATH
     _validar_catalogo(path, catalogo[1])
     dados = json.loads(path.read_text(encoding="utf-8"))
     dados["apelidos_fornecedor"]["limpeza"] = "AURORAX SERVICOS LTDA"

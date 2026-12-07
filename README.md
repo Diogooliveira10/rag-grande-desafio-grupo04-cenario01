@@ -206,7 +206,9 @@ SQLite compatível, cobertura vetorial, validação e rollback.
 │   ├── create_embeddings.py     ← embeddings com cache, multi-provedor e escrita incremental
 │   ├── index.py                 ← índice vetorial por base; gera embeddings ou reaproveita os de data/embeddings/
 │   ├── query_analysis.py        ← extrai filtros de ano, valor e órgão da pergunta (entrada; análise por LLM)
-│   ├── analysis/                ← entities.py (órgão, município, fornecedor e CNPJ citados, pelo catálogo do corpus) e suppliers.py (fornecedor pela raiz do CNPJ e pela razão social)
+│   ├── analysis/                ← partes da análise: rules, llm_analysis, references, retrieval_filters; entidades citadas
+│   │                               (entities.py é a fachada; catalog, municipalities, organs, supplier_names) e suppliers.py
+│   │                               (fornecedor pela raiz do CNPJ e pela razão social)
 │   ├── conversation.py          ← etapa interacao: conversa, pedido de ajuda, injeção e role-play com resposta fixa, sem LLM
 │   ├── reformulation.py         ← etapa reformulacao: continuações ("E em 2025?") por regras ou pelo LLM, com prazo próprio
 │   ├── structured_db.py         ← base estruturada em SQL (Postgres/Neon ou SQLite): tabelas contratacoes e pca_planos

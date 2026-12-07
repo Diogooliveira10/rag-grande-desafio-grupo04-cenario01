@@ -28,14 +28,15 @@ def catalogo(tmp_path, monkeypatch):
         "palavras_objetos": {"casa": [567, 0], "moeda": [43, 0], "merenda": [300, 0], "escolar": [900, 0],
                              "brasil": [2000, 10], "central": [400, 2]},
     }), encoding="utf-8")
-    # O catálogo é lido em src/analysis/entities.py: a troca é feita lá.
-    from src.analysis import entities
-    monkeypatch.setattr(entities, "ORGAOS_CORPUS_PATH", path)
-    entities._catalogo_de_orgaos.cache_clear()
-    entities._palavras_dos_objetos.cache_clear()
+    # O catálogo é lido em src/analysis/catalog.py e a estatística de palavras
+    # em src/analysis/supplier_names.py: as trocas são feitas lá.
+    from src.analysis import catalog, supplier_names
+    monkeypatch.setattr(catalog, "ORGAOS_CORPUS_PATH", path)
+    catalog._catalogo_de_orgaos.cache_clear()
+    supplier_names._palavras_dos_objetos.cache_clear()
     yield
-    entities._catalogo_de_orgaos.cache_clear()
-    entities._palavras_dos_objetos.cache_clear()
+    catalog._catalogo_de_orgaos.cache_clear()
+    supplier_names._palavras_dos_objetos.cache_clear()
 
 
 @pytest.mark.parametrize("query", [

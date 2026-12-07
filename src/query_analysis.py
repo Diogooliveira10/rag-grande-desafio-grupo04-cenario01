@@ -31,7 +31,9 @@ regras), ``llm_analysis`` (modo llm, prompt e cache), ``references``
 busca). Aqui ficam ``analisar_query`` (a etapa, com o log) e os reexports.
 Ao trocar um nome num teste, troque-o onde mora a função que o usa:
 ``ANALYSIS_MODE`` e ``default_logger`` aqui; ``ANALYSIS_CACHE`` e
-``PROMPT_VERSION`` em ``src.analysis.llm_analysis``.
+``PROMPT_VERSION`` em ``src.analysis.llm_analysis``; ``ORGAOS_CORPUS_PATH`` em
+``src.analysis.catalog``; ``_palavras_dos_objetos`` em
+``src.analysis.supplier_names``.
 """
 
 from __future__ import annotations
@@ -43,8 +45,9 @@ import config
 from src.obs import Stage, default_logger
 from src.settings import ConfiguracaoLlm
 from src.schema import QueryAnalysisResult, QueryFilters, QueryIntent
+from src.analysis.catalog import ORGAOS_CORPUS_PATH  # noqa: F401  (reexportado; troque em catalog)
+from src.analysis.supplier_names import _palavras_dos_objetos  # noqa: F401  (idem, em supplier_names)
 from src.analysis.entities import (  # noqa: F401  (reexportados)
-    ORGAOS_CORPUS_PATH,
     _APELIDOS_DE_FORNECEDOR,
     _APELIDOS_SO_COM_MAIUSCULA,
     _ARTIGOS_ANTES_DE_NOME,
@@ -91,7 +94,6 @@ from src.analysis.entities import (  # noqa: F401  (reexportados)
     _normalize,
     _orgao_do_catalogo,
     _orgao_do_municipio,
-    _palavras_dos_objetos,
     _sem_marcador_de_cidade,
     _sem_pista_de_maiuscula,
     _sigla_de_orgao,

@@ -68,11 +68,11 @@ def test_dominio_existe_e_tem_as_regras_extraidas():
 
 
 def test_caminho_do_catalogo_de_orgaos_aponta_para_a_raiz():
-    # O módulo de entidades saiu de src/ para src/analysis/: o caminho relativo
-    # ao arquivo mudou de nível. Os testes trocam o caminho, então só este
-    # confere o de verdade.
-    from src.analysis import entities
-    assert entities.ORGAOS_CORPUS_PATH == RAIZ / "data" / "config" / "orgaos_corpus.json"
+    # O catálogo saiu de src/ para src/analysis/ (hoje em catalog.py): o
+    # caminho relativo ao arquivo mudou de nível. Os testes trocam o caminho,
+    # então só este confere o de verdade.
+    from src.analysis import catalog
+    assert catalog.ORGAOS_CORPUS_PATH == RAIZ / "data" / "config" / "orgaos_corpus.json"
 
 
 @pytest.mark.parametrize("antigo,novo", [
