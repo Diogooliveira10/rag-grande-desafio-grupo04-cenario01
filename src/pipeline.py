@@ -8,6 +8,48 @@ função compatível com o contrato ``PipelineFn`` de ``eval/run_eval.py``
 
 É o caso de uso "responder pergunta": conversa com a infraestrutura só pelas
 portas de ``src/ports.py``, reunidas em ``Dependencias``.
+
+Como ``responder`` trata uma pergunta
+-------------------------------------
+- Reformulação: ``historico`` são as últimas trocas da conversa
+  (``TurnoAnterior`` ou dicts com ``pergunta`` e ``resposta``), enviadas pelo
+  cliente; o backend não guarda memória entre as perguntas. Quando a pergunta
+  parece continuação ("os mesmos contratos", "E em 2024?"),
+  ``src/reformulation.py`` a reescreve para se sustentar sozinha, e a pergunta
+  reescrita substitui a original em todas as etapas; a resposta leva
+  ``pergunta_reformulada``. Sem histórico, nada muda.
+- Análise: ``query_analysis`` roda antes do roteamento e não influencia a
+  decisão de quais bases consultar; só extrai filtros (ano, valor, órgão) que o
+  ``retrieve`` aplica sobre os metadados dos chunks candidatos. Chunk sem o
+  campo não é descartado, e se os filtros zerarem o resultado a busca é refeita
+  sem eles.
+- Roteamento: quando o roteador não seleciona nenhuma base (recusa, fora de
+  escopo ou "não identificado"), a recuperação é pulada; o motivo da recusa é
+  inferido da justificativa do roteador (``router.inferir_motivo_recusa``) e
+  repassado para ``gerar_resposta``, que senão cairia sempre em SEM_EVIDENCIA.
+- SQL: perguntas exclusivamente analíticas sobre as bases estruturada/agregada
+  tentam ``consulta_sql`` antes da recuperação. SQL suficiente dispensa busca e
+  reranker; SQL indisponível/insuficiente preserva a busca como fallback.
+  Perguntas mistas mantêm a recuperação e o resultado SQL antes dos chunks.
+- Recuperação: funde busca densa e BM25 (RRF) e reordena os primeiros
+  candidatos com o cross-encoder de ``src/rerank.py``, quando ligado.
+  ``escopos=None`` consulta também as bases experimentais (ex.:
+  ``exemplos_teste``), útil para desenvolver com um índice parcial.
+
+Parâmetros de ``responder`` que amarram o log e a infraestrutura:
+- ``run_id`` e ``query_id`` são repassados a todas as etapas, amarrando no log
+  (``logs/pipeline/pipeline-AAAA-MM-DD.jsonl``) os stages de uma mesma
+  pergunta. Passe ``query_id`` quando o chamador (ex.: ``app/api.py``, para o
+  histórico em ``src/history_store.py``) precisa saber o id *antes* da resposta
+  pronta; por padrão um novo id é gerado aqui.
+- ``session_id`` liga as perguntas da mesma conversa: todo registro desta
+  pergunta no log leva o id (``obs.sessao``), e ``src/trace.py`` monta com ele o
+  caminho da conversa inteira. Sem ``session_id`` os registros ficam com
+  ``session_id: null``.
+- ``configuracao`` (``src/settings.py``) é repassada às peças que já a
+  recebem; sem ela, cada peça usa a configuração atual do ``config``.
+- ``dependencias`` troca as peças de infraestrutura (src/ports.py); sem ela,
+  valem as do projeto (``dependencias_padrao``).
 """
 
 from __future__ import annotations
@@ -152,54 +194,10 @@ def responder(
     dependencias: Optional[Dependencias] = None,
     configuracao: Optional[Configuracao] = None,
 ) -> dict[str, Any]:
-    """Roda query_analysis + roteamento + recuperação híbrida + geração para uma pergunta.
+    """Responde uma pergunta: reformulação, análise, roteamento, SQL e/ou busca híbrida, geração.
 
-    ``escopos=None`` consulta também as bases experimentais (ex.:
-    ``exemplos_teste``), útil para desenvolver com um índice parcial.
-
-    ``configuracao`` (``src/settings.py``) é repassada às peças que já a recebem;
-    sem ela, cada peça usa a configuração atual do ``config``.
-
-    Quando o roteador não seleciona nenhuma base (recusa, fora de escopo ou
-    "não identificado"), a recuperação é pulada; o motivo da recusa é inferido
-    da justificativa do roteador (``router.inferir_motivo_recusa``) e repassado
-    para ``gerar_resposta``, que senão cairia sempre em SEM_EVIDENCIA.
-
-    A recuperação funde busca densa e BM25 (RRF) e reordena os primeiros
-    candidatos com o cross-encoder de ``src/rerank.py``, quando ligado.
-
-    ``query_analysis`` roda antes do roteamento e não influencia a decisão de
-    quais bases consultar — só extrai filtros (ano, valor, órgão) que o
-    ``retrieve`` aplica sobre os metadados dos chunks candidatos. Chunk sem o
-    campo não é descartado, e se os filtros zerarem o resultado a busca é
-    refeita sem eles.
-
-    Perguntas exclusivamente analíticas sobre as bases estruturada/agregada
-    tentam ``consulta_sql`` antes da recuperação. SQL suficiente dispensa busca
-    e reranker; SQL indisponível/insuficiente preserva a busca como fallback.
-    Perguntas mistas mantêm a recuperação e o resultado SQL antes dos chunks.
-
-    ``run_id`` e ``query_id`` são repassados a todas as etapas, amarrando no
-    log (``logs/pipeline/pipeline-AAAA-MM-DD.jsonl``) os stages de uma mesma pergunta.
-    Passe ``query_id`` quando o chamador (ex.: ``app/api.py``, para o
-    histórico em ``src/history_store.py``) precisa saber o id *antes* da
-    resposta pronta; por padrão um novo id é gerado aqui.
-
-    ``session_id`` liga as perguntas da mesma conversa: todo registro desta
-    pergunta no log leva o id (``obs.sessao``), e ``src/trace.py`` monta com
-    ele o caminho da conversa inteira. Sem ``session_id`` os registros ficam
-    com ``session_id: null``.
-
-    ``historico`` são as últimas trocas da conversa (``TurnoAnterior`` ou dicts
-    com ``pergunta`` e ``resposta``), enviadas pelo cliente: o backend não guarda
-    memória entre as perguntas. Quando a pergunta parece continuação ("os mesmos
-    contratos", "E em 2024?"), ``src/reformulation.py`` a reescreve para se
-    sustentar sozinha, e a pergunta reescrita substitui a original em todas as
-    etapas. Nesse caso a resposta leva ``pergunta_reformulada``. Sem histórico,
-    nada muda.
-
-    ``dependencias`` troca as peças de infraestrutura (src/ports.py); sem ela,
-    valem as do projeto (``dependencias_padrao``).
+    Devolve o dict da resposta (o contrato ``PipelineFn`` do eval). O caminho de
+    cada etapa e o papel de cada parâmetro estão no docstring do módulo.
     """
     deps = dependencias or dependencias_padrao(configuracao)
     run_id = run_id or new_run_id()

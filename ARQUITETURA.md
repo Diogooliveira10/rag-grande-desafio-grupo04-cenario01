@@ -120,6 +120,16 @@ listagem, agrupamento, evolução, estatística) tem um executor próprio em
 `_executar_<tipo>(e: _Execucao)` e uma linha no registro, sem mexer nos outros (princípio aberto/fechado).
 Um teste falha se a análise puder gerar um tipo que não tem executor.
 
+A detecção segue o mesmo desenho desde 2026-12-07 ([src/sql_query/detection.py](src/sql_query/detection.py)):
+`_TIPOS_DE_CONSULTA` é a lista ordenada das regras que reconhecem cada tipo de conta (preço unitário,
+total dos órgãos, evolução, agrupamento, modalidades, mínimo de contratos, comparação, ranking,
+estatística, listagem), e a primeira que reconhece a pergunta decide; `_CONSULTAS_DE_UM_REGISTRO` faz o
+mesmo para os pedidos de um registro (identificador PNCP, CNPJ do fornecedor). Tipo novo é uma função
+`_pede_<tipo>(p: _Pergunta) -> bool` e uma linha na lista; `detectar_consulta` só encadeia as etapas
+(32 linhas de corpo). Nos 701 textos de avaliação, de testes e dos logs, as 344 consultas, os chunks e
+as respostas SQL ficaram idênticos antes e depois; trocar ranking e estatística de lugar muda 13.
+Testes em [tests/test_tipos_de_consulta.py](tests/test_tipos_de_consulta.py).
+
 **Funções divididas pelas etapas do log.** As funções centrais foram quebradas nas etapas que o log já
 nomeia, sem mudar o comportamento (2.197 testes e golden 35/36 antes e depois):
 

@@ -9,6 +9,30 @@ Ao trocar um nome num teste, troque-o no módulo onde mora a função que o usa:
 ``_records_for``/``_selecionar`` em ``src.retrieval.selection``;
 ``QUERY_CACHE_PATH`` em ``src.retrieval.query_embedding``; ``registrar`` do
 aviso de vetor descartado em ``src.retrieval.dense``.
+
+Como ``retrieve`` busca
+-----------------------
+- Candidatos: ``fetch_k`` é quantos candidatos a busca densa e a BM25 devolvem,
+  cada uma, antes da fusão; o RRF escolhe os ``top_k`` finais entre eles. Com
+  ``fetch_k == top_k``, um chunk que as duas buscas põem logo abaixo do corte
+  nunca chega à fusão. Padrão: ``max(5 * top_k, DEFAULT_FETCH_K)``.
+- Escopo: ``escopos`` restringe a busca às bases com esse ``escopo`` no
+  manifesto (ex.: ``("oficial",)``); ``None`` não filtra por escopo.
+- Filtros: aplicados base a base (``_filtrar_por_base``). Somente os
+  explicitamente opcionais podem ser ignorados quando não há campo ou
+  correspondência; os obrigatórios permanecem. O log registra relaxamentos em
+  ``extra.filtros_ignorados``. ``dense_retrieve`` e ``bm25_retrieve``, chamados
+  diretamente, continuam aplicando os filtros de forma estrita.
+- Rerank: com ``reranker``, o RRF entrega ``rerank_k`` candidatos (padrão
+  ``max(top_k, rerank_candidates)`` da configuração) e o reranker escolhe os
+  ``top_k`` finais entre eles; assim ele pode trazer para cima um chunk que o
+  RRF deixou abaixo do corte. Se o reranker falhar (ex.: modelo indisponível),
+  o stage ``rerank`` é registrado com ``status: "erro"`` e o resultado volta a
+  ser o do RRF.
+- Log: cada etapa registra seu stage (``retrieval_denso``, ``retrieval_bm25``,
+  ``fusao_rrf``, ``rerank``) em ``logs/pipeline/pipeline-AAAA-MM-DD.jsonl``.
+- ``configuracao`` (``src/settings.py``) dá a busca, os embeddings e os
+  caminhos; sem ela, vale a configuração atual do ``config``.
 """
 
 from __future__ import annotations
@@ -206,32 +230,8 @@ def retrieve(
 ) -> list[RetrievalResult]:
     """Executa dense + BM25 + RRF e aplica reranker somente se fornecido.
 
-    Com ``reranker``, o RRF entrega ``rerank_k`` candidatos (padrão
-    ``max(top_k, rerank_candidates)`` da configuração) e o reranker escolhe os ``top_k``
-    finais entre eles — assim ele pode trazer para cima um chunk que o RRF
-    deixou abaixo do corte. Se o reranker falhar (ex.: modelo indisponível), o
-    stage ``rerank`` é registrado com ``status: "erro"`` e o resultado volta a
-    ser o do RRF.
-
-    ``escopos`` restringe a busca às bases com esse ``escopo`` no manifesto
-    (ex.: ``("oficial",)``); ``None`` não filtra por escopo.
-
-    ``fetch_k`` é quantos candidatos a busca densa e a BM25 devolvem, cada uma,
-    antes da fusão; o RRF escolhe os ``top_k`` finais entre eles. Com
-    ``fetch_k == top_k``, um chunk que as duas buscas põem logo abaixo do corte
-    nunca chega à fusão. Padrão: ``max(5 * top_k, DEFAULT_FETCH_K)``.
-
-    Os filtros são aplicados base a base (``_filtrar_por_base``). Somente os
-    explicitamente opcionais podem ser ignorados quando não há campo ou
-    correspondência; os obrigatórios permanecem. O log registra relaxamentos em
-    ``extra.filtros_ignorados``. ``dense_retrieve`` e ``bm25_retrieve``, chamados
-    diretamente, continuam aplicando os filtros de forma estrita.
-
-    Cada etapa registra seu stage (``retrieval_denso``, ``retrieval_bm25``,
-    ``fusao_rrf``, ``rerank``) em ``logs/pipeline/pipeline-AAAA-MM-DD.jsonl``.
-
-    ``configuracao`` (``src/settings.py``) dá a busca, os embeddings e os
-    caminhos; sem ela, vale a configuração atual do ``config``.
+    Devolve os ``top_k`` resultados finais. Candidatos, escopo, filtros, rerank
+    e log estão no docstring do módulo.
     """
     cfg = configuracao or config.atual()
     index_dir = index_dir if index_dir is not None else cfg.caminhos.index_dir

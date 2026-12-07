@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, NamedTuple, Optional
 from src import structured_db
 from src.domain import purchase_status
 from src.query_analysis import texto_sem_filtros
@@ -389,27 +389,30 @@ def detectar_consulta(query: str, filtros: QueryFilters, bases: Iterable[Naturez
     if tabela is None:
         return None
 
-    # Particípio + "por" + plural é o agente, não agrupamento: "publicadas por
-    # órgãos públicos", "contratados por municípios". "Total por órgão" agrupa.
-    texto_agrupamento = _RE_AGENTE.sub(" ", texto)
-    orgaos_e_total = bool(re.search(r"\bquais orgaos\b", texto)
-                          and re.search(r"\b(?:total|soma)\b", texto))
-    tipo = _tipo_da_pergunta(texto, texto_agrupamento, bases, tabela,
-                             valor_unitario_indisponivel=valor_unitario_indisponivel,
-                             orgaos_e_total=orgaos_e_total)
+    pergunta = _ler_pergunta(texto, bases, tabela, valor_unitario_indisponivel)
+    tipo = _tipo_da_pergunta(pergunta)
     if tipo is None:
         return None
 
-    tipo, limite, agrupar_por, metrica, minimo_por_grupo = _forma_do_resultado(
-        texto, texto_agrupamento, tabela, tipo, filtros.metrica, orgaos_e_total)
-
-    r = _recorte_da_pergunta(query, texto, filtros, tabela, tipo,
+    forma = _forma_do_resultado(
+        texto, pergunta.texto_agrupamento, tabela, tipo, filtros.metrica, pergunta.orgaos_e_total)
+    r = _recorte_da_pergunta(query, texto, filtros, tabela, forma.tipo,
                              valor_unitario_indisponivel=valor_unitario_indisponivel,
-                             minimo_por_grupo=minimo_por_grupo)
+                             minimo_por_grupo=forma.minimo_por_grupo)
+    primeiro_ano, ultimo_ano = filtros.intervalo_de_anos()
+    if _listagem_sem_assunto(forma.tipo, r, filtros, primeiro_ano, ultimo_ano):
+        return None  # "Quais contratos existem?" sem assunto: a busca normal responde
+    return _montar_consulta(pergunta, filtros, forma, r, situacoes)
+
+
+def _montar_consulta(pergunta: _Pergunta, filtros: QueryFilters, forma: _Forma, r: _Recorte,
+                     situacoes: dict[str, Any]) -> Consulta:
+    """A ``Consulta`` com o tipo, a forma do resultado, o recorte e as situações já decididos."""
+    tipo, limite, agrupar_por, metrica, minimo_por_grupo = forma
+    texto, tabela = pergunta.texto, pergunta.tabela
+    valor_unitario_indisponivel, orgaos_e_total = pergunta.valor_unitario_indisponivel, pergunta.orgaos_e_total
     so_menor = re.search(r"\bmenor(?:es)?\b", texto) and not re.search(r"\bmaior(?:es)?\b", texto)
     primeiro_ano, ultimo_ano = filtros.intervalo_de_anos()
-    if _listagem_sem_assunto(tipo, r, filtros, primeiro_ano, ultimo_ano):
-        return None  # "Quais contratos existem?" sem assunto: a busca normal responde
     return Consulta(
         tabela=tabela,
         tipo=tipo,
@@ -448,9 +451,17 @@ def detectar_consulta(query: str, filtros: QueryFilters, bases: Iterable[Naturez
     )
 
 
+class _Forma(NamedTuple):
+    """Forma do resultado: o tipo final e como agrupar, ordenar e limitar."""
+    tipo: str
+    limite: int
+    agrupar_por: str
+    metrica: str
+    minimo_por_grupo: Optional[int]
+
+
 def _forma_do_resultado(texto: str, texto_agrupamento: str, tabela: str, tipo: str,
-                        metrica_pedida: Optional[str], orgaos_e_total: bool
-                        ) -> tuple[str, int, str, str, Optional[int]]:
+                        metrica_pedida: Optional[str], orgaos_e_total: bool) -> _Forma:
     """Tipo final, limite, agrupamento, métrica e mínimo por grupo, nessa ordem de decisão.
 
     "Fornecedores com pelo menos N contratos" vira agrupamento por fornecedor;
@@ -467,7 +478,7 @@ def _forma_do_resultado(texto: str, texto_agrupamento: str, tabela: str, tipo: s
         tipo, agrupar_por, metrica = "agrupamento", "fornecedor", "soma"
     if minimo_por_grupo is not None:
         agrupar_por = "fornecedor"
-    return tipo, limite, agrupar_por, metrica, minimo_por_grupo
+    return _Forma(tipo, limite, agrupar_por, metrica, minimo_por_grupo)
 
 
 def _listagem_sem_assunto(tipo: str, r: Any, filtros: QueryFilters,
@@ -554,8 +565,9 @@ def _termos_objeto_da_pergunta(texto_objeto: str, valor_unitario_indisponivel: b
     return termos
 
 
-def _consulta_de_um_registro(query: str, filtros: QueryFilters, situacoes: dict[str, Any]) -> Optional[Consulta]:
-    """Pedido de um registro: pelo número de controle do PNCP, ou o CNPJ de um fornecedor."""
+def _consulta_pelo_identificador_pncp(query: str, filtros: QueryFilters,
+                                      situacoes: dict[str, Any]) -> Optional[Consulta]:
+    """O registro do número de controle do PNCP citado, em qualquer situação."""
     identificador = _RE_NUMERO_CONTROLE_PNCP.search(query)
     if identificador:
         return Consulta(
@@ -565,9 +577,16 @@ def _consulta_de_um_registro(query: str, filtros: QueryFilters, situacoes: dict[
             numero_controle_pncp=identificador.group(0),
             todas_as_situacoes=True,
         )
-    # "Qual o CNPJ da Cristália?": o CNPJ está no registro do fornecedor.
-    # Sem este caminho, a pergunta ia à busca e ao LLM, que levava 90 s e
-    # respondia com o CNPJ do órgão contratante.
+    return None
+
+
+def _consulta_do_cnpj_do_fornecedor(query: str, filtros: QueryFilters,
+                                    situacoes: dict[str, Any]) -> Optional[Consulta]:
+    """"Qual o CNPJ da Cristália?": o CNPJ está no registro do fornecedor.
+
+    Sem este caminho, a pergunta ia à busca e ao LLM, que levava 90 s e
+    respondia com o CNPJ do órgão contratante.
+    """
     fornecedor = (filtros.filtros_analiticos or {}).get("fornecedor")
     pergunta = structured_db.normalizar(query)
     if (fornecedor and not (filtros.filtros_analiticos or {}).get("cnpj")
@@ -579,6 +598,22 @@ def _consulta_de_um_registro(query: str, filtros: QueryFilters, situacoes: dict[
             filtros_analiticos=(("fornecedor", fornecedor),),
             **situacoes,
         )
+    return None
+
+
+# Pedidos de um registro, tentados antes das contas e nesta ordem.
+_CONSULTAS_DE_UM_REGISTRO: tuple[Callable[[str, QueryFilters, dict[str, Any]], Optional[Consulta]], ...] = (
+    _consulta_pelo_identificador_pncp,
+    _consulta_do_cnpj_do_fornecedor,
+)
+
+
+def _consulta_de_um_registro(query: str, filtros: QueryFilters, situacoes: dict[str, Any]) -> Optional[Consulta]:
+    """Pedido de um registro: pelo número de controle do PNCP, ou o CNPJ de um fornecedor."""
+    for reconhecer in _CONSULTAS_DE_UM_REGISTRO:
+        consulta = reconhecer(query, filtros, situacoes)
+        if consulta is not None:
+            return consulta
     return None
 
 
@@ -599,44 +634,113 @@ def _tabela_da_pergunta(texto: str, bases: set[Natureza]) -> Optional[str]:
     return None
 
 
-def _tipo_da_pergunta(texto: str, texto_agrupamento: str, bases: set[Natureza], tabela: str, *,
-                      valor_unitario_indisponivel: bool, orgaos_e_total: bool) -> Optional[str]:
-    """Tipo de consulta pedido; ``None`` quando não é conta (a busca responde).
+@dataclass(frozen=True)
+class _Pergunta:
+    """A pergunta já lida, como os tipos de consulta a reconhecem."""
+    texto: str  # normalizada, sem os trechos que viraram filtro
+    texto_agrupamento: str  # a mesma, sem "particípio + por + plural" (o agente)
+    bases: set[Natureza]
+    tabela: str
+    valor_unitario_indisponivel: bool
+    orgaos_e_total: bool  # "quais órgãos" + "total"/"soma"
 
-    A ordem importa: a primeira regra que casa decide.
-    """
-    if valor_unitario_indisponivel:
-        return "listagem"
-    if orgaos_e_total:
-        return "agrupamento"
-    if _RE_EVOLUCAO.search(texto):
-        return "evolucao"
-    if _RE_AGRUPAMENTO.search(texto_agrupamento):
-        return "agrupamento"
-    if (_RE_QUAIS_MODALIDADES.search(texto) and Natureza.NORMATIVA not in bases
-            and not _RE_NORMA_NUMERADA.search(texto)):
-        return "agrupamento"
-    if _RE_CONTAGEM_CONTRATOS.search(texto):
-        return "agrupamento"
-    if _RE_COMPARACAO.search(texto):
-        return "estatistica"  # sai quebrada por esfera, que é a comparação pedida
-    if _RE_RANKING.search(texto):
-        return "ranking"
-    if _RE_ESTATISTICA.search(texto) or (_RE_PAGAMENTO.search(texto) and re.search(r"\bvalor(es)?\b", texto)):
-        # "Qual foi o valor pago à empresa X?" pede uma soma, como "valor total".
-        return "estatistica"
-    if (
-        tabela == "contratacoes"
-        and _RE_LISTAGEM.search(texto)
+
+def _ler_pergunta(texto: str, bases: set[Natureza], tabela: str, valor_unitario_indisponivel: bool) -> _Pergunta:
+    # Particípio + "por" + plural é o agente, não agrupamento: "publicadas por
+    # órgãos públicos", "contratados por municípios". "Total por órgão" agrupa.
+    texto_agrupamento = _RE_AGENTE.sub(" ", texto)
+    orgaos_e_total = bool(re.search(r"\bquais orgaos\b", texto)
+                          and re.search(r"\b(?:total|soma)\b", texto))
+    return _Pergunta(texto, texto_agrupamento, bases, tabela, valor_unitario_indisponivel, orgaos_e_total)
+
+
+# Cada tipo de consulta é uma regra pequena que reconhece a pergunta. Para um
+# tipo novo, basta uma função e uma linha em _TIPOS_DE_CONSULTA, sem mexer nas
+# outras regras nem em detectar_consulta (o "O" do SOLID; na versão Java, a
+# interface TipoDeConsulta do guia, seção 5.2).
+
+
+def _pede_preco_unitario(p: _Pergunta) -> bool:
+    # O preço por unidade não existe nos dados: lista os registros, nunca uma
+    # conta sobre o valor global.
+    return p.valor_unitario_indisponivel
+
+
+def _pede_total_dos_orgaos(p: _Pergunta) -> bool:
+    return p.orgaos_e_total
+
+
+def _pede_evolucao(p: _Pergunta) -> bool:
+    return bool(_RE_EVOLUCAO.search(p.texto))
+
+
+def _pede_agrupamento(p: _Pergunta) -> bool:
+    return bool(_RE_AGRUPAMENTO.search(p.texto_agrupamento))
+
+
+def _pede_modalidades(p: _Pergunta) -> bool:
+    return bool(_RE_QUAIS_MODALIDADES.search(p.texto) and Natureza.NORMATIVA not in p.bases
+                and not _RE_NORMA_NUMERADA.search(p.texto))
+
+
+def _pede_minimo_de_contratos(p: _Pergunta) -> bool:
+    return bool(_RE_CONTAGEM_CONTRATOS.search(p.texto))
+
+
+def _pede_comparacao(p: _Pergunta) -> bool:
+    # Sai como estatística quebrada por esfera, que é a comparação pedida.
+    return bool(_RE_COMPARACAO.search(p.texto))
+
+
+def _pede_ranking(p: _Pergunta) -> bool:
+    return bool(_RE_RANKING.search(p.texto))
+
+
+def _pede_estatistica(p: _Pergunta) -> bool:
+    # "Qual foi o valor pago à empresa X?" pede uma soma, como "valor total".
+    return bool(_RE_ESTATISTICA.search(p.texto)
+                or (_RE_PAGAMENTO.search(p.texto) and re.search(r"\bvalor(es)?\b", p.texto)))
+
+
+def _pede_listagem(p: _Pergunta) -> bool:
+    # "Quais órgãos contrataram manutenção de computadores em 2025?": filtro
+    # por metadado e objeto, que a busca por texto não garante. Em perguntas
+    # multi-base, limita a listagem estruturada ao objeto da cláusula pedida.
+    return bool(
+        p.tabela == "contratacoes"
+        and _RE_LISTAGEM.search(p.texto)
         and (
-            bases <= {Natureza.ESTRUTURADA, Natureza.AGREGADA}
-            or (Natureza.ESTRUTURADA in bases and _RE_LISTAGEM_CONTRATACOES.search(texto))
+            p.bases <= {Natureza.ESTRUTURADA, Natureza.AGREGADA}
+            or (Natureza.ESTRUTURADA in p.bases and _RE_LISTAGEM_CONTRATACOES.search(p.texto))
         )
-    ):
-        # "Quais órgãos contrataram manutenção de computadores em 2025?": filtro
-        # por metadado e objeto, que a busca por texto não garante. Em perguntas
-        # multi-base, limita a listagem estruturada ao objeto da cláusula pedida.
-        return "listagem"
+    )
+
+
+class _TipoDeConsulta(NamedTuple):
+    tipo: str  # o Consulta.tipo que a regra decide
+    reconhecer: Callable[[_Pergunta], bool]
+
+
+# A ordem importa: a primeira regra que reconhece a pergunta decide.
+_TIPOS_DE_CONSULTA: tuple[_TipoDeConsulta, ...] = (
+    _TipoDeConsulta("listagem", _pede_preco_unitario),
+    _TipoDeConsulta("agrupamento", _pede_total_dos_orgaos),
+    _TipoDeConsulta("evolucao", _pede_evolucao),
+    _TipoDeConsulta("agrupamento", _pede_agrupamento),
+    _TipoDeConsulta("agrupamento", _pede_modalidades),
+    _TipoDeConsulta("agrupamento", _pede_minimo_de_contratos),
+    _TipoDeConsulta("estatistica", _pede_comparacao),
+    _TipoDeConsulta("ranking", _pede_ranking),
+    _TipoDeConsulta("estatistica", _pede_estatistica),
+    _TipoDeConsulta("listagem", _pede_listagem),
+)
+
+
+def _tipo_da_pergunta(pergunta: _Pergunta) -> Optional[str]:
+    """Tipo de consulta pedido; ``None`` quando não é conta (a busca responde)."""
+    for tipo_de_consulta in _TIPOS_DE_CONSULTA:
+        if tipo_de_consulta.reconhecer(pergunta):
+            return tipo_de_consulta.tipo
     return None
 
 
