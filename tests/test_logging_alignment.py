@@ -253,7 +253,8 @@ def test_analysis_cache_does_not_replay_old_llm_usage(tmp_path, monkeypatch):
     from src.schema import QueryAnalysisResult, QueryFilters
     query = "Qual o total dos contratos?"
     cache = tmp_path / "cache.jsonl"
-    monkeypatch.setattr(query_analysis, "ANALYSIS_CACHE", cache)
+    from src.analysis import llm_analysis
+    monkeypatch.setattr(llm_analysis, "ANALYSIS_CACHE", cache)
     analysis = QueryAnalysisResult(query_original=query, filtros=QueryFilters())
     cache.write_text(json.dumps({"key": query_analysis._analysis_key(query), "analysis": analysis.model_dump(mode="json"),
         "llm": {"provider": "fixture", "model": "cached-model", "llm_called": True,

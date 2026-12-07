@@ -59,7 +59,8 @@ def test_historico_sem_caminho_segue_a_configuracao(tmp_path, monkeypatch):
 
 
 def test_caches_sem_valor_fixado_seguem_a_configuracao(tmp_path, monkeypatch):
-    monkeypatch.setattr(query_analysis, "ANALYSIS_CACHE", None)
+    from src.analysis import llm_analysis
+    monkeypatch.setattr(llm_analysis, "ANALYSIS_CACHE", None)
     monkeypatch.setattr(query_embedding, "QUERY_CACHE_PATH", None)
     monkeypatch.setattr(config, "ANALYSIS_CACHE_FILE", tmp_path / "a.jsonl")
     monkeypatch.setattr(config, "QUERY_CACHE_FILE", tmp_path / "q.jsonl")

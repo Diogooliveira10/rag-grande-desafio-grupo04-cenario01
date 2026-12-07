@@ -1182,12 +1182,13 @@ def test_cache_fallback_invalido_e_temporario(monkeypatch):
         calls.append(messages)
         return '{"intencoes": [{"pergunta": "contratos", "bases": ["inexistente"]}]}'
     monkeypatch.setattr(generate, '_cliente_padrao', lambda schema=None, llm=None: fake)
-    now = qa.time.time()
-    monkeypatch.setattr(qa.time, 'time', lambda: now)
+    import time
+    now = time.time()
+    monkeypatch.setattr(time, 'time', lambda: now)
     first = qa.analisar_query('contratos de 2025', modo='llm')
     second = qa.analisar_query('contratos de 2025', modo='llm')
     assert first.metodo == second.metodo == 'regras' and len(calls) == 1
-    monkeypatch.setattr(qa.time, 'time', lambda: now + 301)
+    monkeypatch.setattr(time, 'time', lambda: now + 301)
     qa.analisar_query('contratos de 2025', modo='llm')
     assert len(calls) == 2
 
@@ -1227,7 +1228,8 @@ def test_cache_analise_e_invalidacao_prompt(monkeypatch):
     qa.analisar_query('maiores contratos', modo='llm')
     qa.analisar_query('maiores contratos', modo='llm')
     assert len(chamadas) == 1
-    monkeypatch.setattr(query_analysis, 'PROMPT_VERSION', 'teste-novo')
+    from src.analysis import llm_analysis
+    monkeypatch.setattr(llm_analysis, 'PROMPT_VERSION', 'teste-novo')
     qa.analisar_query('maiores contratos', modo='llm')
     assert len(chamadas) == 2
 
