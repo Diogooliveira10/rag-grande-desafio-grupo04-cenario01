@@ -869,9 +869,11 @@ OPENROUTER_TIMEOUT=60
 API_DOCS=false
 OPENROUTER_API_KEY=<chave>
 # Trocados em 2026-10-21: o nemotron-3-super gratuito passou a devolver 404 e o
-# gemma-4-31b, limite de uso no provedor. Os gratuitos mudam: conferir antes.
+# gemma-4-31b, limite de uso no provedor. Em 2026-12-13 a reserva minimax-m3.1-flash
+# gratuita (aposentada em 2026-10-22, 404) deu lugar ao muse-ember-1.1. Os gratuitos
+# mudam: conferir antes.
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
-OPENROUTER_MODEL_FALLBACK=minimax/minimax-m3.1-flash:free
+OPENROUTER_MODEL_FALLBACK=meta/muse-ember-1.1:free
 # DATABASE_URL vazio: SQLite local com a v7 (mesmas respostas do Neon, mais rápido)
 # SQL_APRESENTACAO_LLM fica desligada (padrão): com ela, as respostas do SQL
 # também passam pelo LLM e as consultas ao vivo vão de ~2 s para 7-25 s
