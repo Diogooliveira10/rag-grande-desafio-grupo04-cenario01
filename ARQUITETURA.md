@@ -190,6 +190,17 @@ Os testes continuam trocando `executar_consulta` e `DOCUMENTS_FILE` na fachada, 
 `consultar_estruturado` os procura. Nos 701 textos de avaliação, de testes e dos logs, as 344
 consultas, os chunks e as 297 respostas montadas só pelo SQL ficaram idênticos antes e depois.
 
+**`source_catalog.py` separado (2026-12-12).** Das 972 linhas, ficaram 421: os artefatos da
+verificação (downloads, JSON, a tabela em sources.md), o `main` e os reexports. As fontes e o que
+conta como falha foram para [src/source_checks/sources.py](src/source_checks/sources.py), as URLs do
+PNCP, a requisição e a leitura do payload para [src/source_checks/http.py](src/source_checks/http.py)
+e as amostras com as checagens encadeadas para
+[src/source_checks/checks.py](src/source_checks/checks.py). A pasta não se chama `source_catalog/`
+porque um pacote com esse nome esconderia o módulo. A coleta, o `source_lookup` e o
+`manifest_curator` continuam lendo `src.source_catalog.X`, por isso `request_url` e `make_*` seguem
+reexportados e os testes da coleta continuam trocando-os na fachada. As 65 definições ficaram
+idênticas na árvore sintática, e a suíte com a rede bloqueada tentou as mesmas conexões antes e depois.
+
 **Fica como está, de propósito:** o cliente do LLM (`llm_ecoa.py`, na raiz) já fica atrás da porta
 `Gerador` (src/ports.py), que é o que a Clean Architecture pede; mudá-lo de lugar mexeria em 13
 arquivos, 30 trocas em testes e 8 trechos da documentação, sem ganho de comportamento. A coleta

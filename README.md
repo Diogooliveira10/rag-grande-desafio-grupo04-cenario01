@@ -192,7 +192,9 @@ SQLite compatível, cobertura vetorial, validação e rollback.
 │   ├── retry.py                 ← espera entre tentativas HTTP (Retry-After do servidor ou backoff exponencial)
 │   ├── ssl_context.py           ← certificados HTTPS: os do sistema somados ao bundle do certifi
 │   ├── corpus_validator.py      ← validação do inventário contra o manifesto
-│   ├── source_catalog.py        ← curadoria das fontes (subcomandos discover, lookup, propose)
+│   ├── source_catalog.py        ← curadoria das fontes (subcomandos discover, lookup, propose); fachada da verificação
+│   ├── source_checks/           ← partes da verificação das fontes: sources (fontes e falhas), http (URLs do PNCP,
+│   │                               requisição, payload) e checks (amostras e checagens encadeadas)
 │   ├── manifest_curator.py      ← descoberta e propostas para o manifesto
 │   ├── source_lookup.py         ← busca remota nas fontes suportadas
 │   ├── corpus_search.py         ← busca local no inventário
