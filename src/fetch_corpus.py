@@ -87,20 +87,24 @@ from src.collection.checkpoint import (  # noqa: E402,F401  (reexportados)
     _checkpoint_write,
     _load_version_context,
 )
-from src.collection.collect import (  # noqa: E402,F401  (reexportados)
-    _collect_http_item,
+from src.collection.http_item import _collect_http_item  # noqa: E402,F401  (reexportado)
+from src.collection.rest_collect import (  # noqa: E402,F401  (reexportados)
     _collect_selected_rest_endpoint,
     _unmodified_page_record,
     _rest_page_failure,
     _collect_rest_endpoint,
-    _collect_local_base,
+)
+from src.collection.providers import (  # noqa: E402,F401  (reexportados)
     _collect_pncp_documents,
-    _collect_resource_set,
     _attach_discovery_checkpoint,
     _verify_population_units,
     _discover_provider_sources,
     _collect_provider_base,
     _ProviderSourceCollector,
+)
+from src.collection.collect import (  # noqa: E402,F401  (reexportados)
+    _collect_local_base,
+    _collect_resource_set,
     _collect_base,
 )
 from src.collection.inventory import (  # noqa: E402,F401  (reexportados)

@@ -184,7 +184,8 @@ SQLite compatível, cobertura vetorial, validação e rollback.
 ├── src/
 │   ├── fetch_corpus.py          ← coleta determinística e versionada do corpus (caso de uso e CLI)
 │   ├── collection/              ← peças da coleta: paths (CAMINHOS), manifest, manifest_yaml, checks, rest, selection,
-│   │                               sources, storage, checkpoint, collect (a coleta em si) e inventory
+│   │                               sources, storage, checkpoint, collect (despacho por tipo de acesso), http_item,
+│   │                               rest_collect (endpoints paginados), providers (fontes de provedor) e inventory
 │   ├── providers/               ← provedores declarativos de fontes (pncp.py: contratações, atas + PDFs, PCA; fachada
 │   │                               de pncp_discovery, pncp_artifacts e pncp_units, com a base comum em pncp_common)
 │   ├── pncp_client.py           ← cliente HTTP do PNCP com tentativas e timeout

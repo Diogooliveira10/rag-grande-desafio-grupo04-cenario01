@@ -64,7 +64,9 @@ def _architecture_checks() -> tuple[bool, list[str]]:
     source_catalog = (ROOT / "src" / "source_catalog.py").read_text(encoding="utf-8")
     source_lookup = (ROOT / "src" / "source_lookup.py").read_text(encoding="utf-8")
     provider = (ROOT / "src" / "providers" / "pncp.py").read_text(encoding="utf-8")
-    fetch = (ROOT / "src" / "fetch_corpus.py").read_text(encoding="utf-8")
+    # A coleta saiu do fetch_corpus.py para src/collection/ (REST em rest_collect.py, provider em providers.py).
+    rest_collect = (ROOT / "src" / "collection" / "rest_collect.py").read_text(encoding="utf-8")
+    provider_collect = (ROOT / "src" / "collection" / "providers.py").read_text(encoding="utf-8")
     prepare = (ROOT / "src" / "prepare_documents.py").read_text(encoding="utf-8")
 
     checks = {
@@ -74,8 +76,8 @@ def _architecture_checks() -> tuple[bool, list[str]]:
         ),
         "source_lookup usa SourceRef/provider": "PNCPProvider" in source_lookup and "source_ref" in source_lookup,
         "PNCPProvider.search implementado": "NotImplementedError" not in provider,
-        "fetch possui caminho genérico REST": "def _collect_rest_endpoint" in fetch,
-        "fetch possui caminho provider": "def _collect_provider_base" in fetch,
+        "fetch possui caminho genérico REST": "def _collect_rest_endpoint" in rest_collect,
+        "fetch possui caminho provider": "def _collect_provider_base" in provider_collect,
         "prepare ainda importa compatibilidade ingest": "from src.ingest import" in prepare,
     }
     lines = [f"- {name}: `{value}`" for name, value in checks.items()]

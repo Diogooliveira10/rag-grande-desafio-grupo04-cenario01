@@ -201,6 +201,20 @@ porque um pacote com esse nome esconderia o módulo. A coleta, o `source_lookup`
 reexportados e os testes da coleta continuam trocando-os na fachada. As 65 definições ficaram
 idênticas na árvore sintática, e a suíte com a rede bloqueada tentou as mesmas conexões antes e depois.
 
+**`collection/collect.py` separado (2026-12-13).** Das 1.149 linhas, ficaram 189: `_collect_base`
+(escolhe o caminho pelo tipo de acesso), a base local e o conjunto de recursos. A coleta REST
+(endpoints paginados, seleção de páginas, cada página salva) foi para
+[src/collection/rest_collect.py](src/collection/rest_collect.py); o `rest.py` continua com URL,
+cabeçalhos condicionais e paginação. Descoberta, checkpoint da descoberta, documentos do PNCP e o
+`_ProviderSourceCollector` foram para [src/collection/providers.py](src/collection/providers.py). O
+plano deixava `_collect_http_item` em `collect.py`, mas os provedores também o chamam e `collect.py`
+chama os provedores: para não haver ciclo, ele mora em
+[src/collection/http_item.py](src/collection/http_item.py), e a ordem é http_item → rest_collect →
+providers → collect. Num teste, `get_provider`, `_checkpoint_write`, `_collect_rest_endpoint` e
+`_collect_http_item` se trocam em `src.collection.providers` para as bases de provider e em
+`src.collection.collect` para o despacho e o conjunto de recursos. As 23 definições ficaram
+idênticas na árvore sintática, e a suíte com a rede bloqueada tentou as mesmas conexões antes e depois.
+
 **Fica como está, de propósito:** o cliente do LLM (`llm_ecoa.py`, na raiz) já fica atrás da porta
 `Gerador` (src/ports.py), que é o que a Clean Architecture pede; mudá-lo de lugar mexeria em 13
 arquivos, 30 trocas em testes e 8 trechos da documentação, sem ganho de comportamento. A coleta
