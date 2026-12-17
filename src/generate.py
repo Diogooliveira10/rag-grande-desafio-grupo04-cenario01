@@ -223,6 +223,12 @@ as compras").
 Ao citar uma regra de norma, nomeie a norma e o dispositivo como aparecem no trecho
 (ex.: "Lei Complementar 123/2006, art. 44", "Decreto 48.816/2023, art. 5º") e use os
 termos dela (ex.: "desempate", "tratamento diferenciado").
+Retome na resposta os termos exatos da pergunta (ex.: "pregão eletrônico", "microempresa"),
+para confirmar ou para dizer que os dados são insuficientes. Se a fonte usa um termo mais
+geral que o perguntado, diga em frase afirmativa qual termo a fonte usa e se ele abrange o
+perguntado, nomeando a norma que traz a regra (ex.: "a Lei Complementar 123/2006 trata do
+pregão, o que abrange o pregão eletrônico"); não responda só que a expressão perguntada
+não consta.
 Valor global/estimado/contratado não é preço unitário nem pagamento realizado.
 Zero registrado é zero, não ausência de informação. Quando houver valorGlobal=0
 e valorInicial positivo, informe os dois campos com seus nomes e significados distintos.
